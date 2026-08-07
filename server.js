@@ -110,19 +110,41 @@ function splitTextForTts(text, maxLen = MAX_TTS_CHARS) {
 
 async function synthesizeChunk(text, voiceModel) {
   const url = `https://api.deepgram.com/v1/speak?model=${voiceModel}`;
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      Authorization: `Token ${DEEPGRAM_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ text }),
-  });
+
+  let response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Token ${DEEPGRAM_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ text }),
+    });
+  } catch (netErr) {
+    // Network-level failure (DNS, connection refused, timeout, etc.)
+    console.error(`[Deepgram] Network error calling ${url}:`, netErr);
+    throw new Error(`Deepgram network error: ${netErr.message}`);
+  }
 
   if (!response.ok) {
     const detail = await response.text();
+    console.error(
+      `[Deepgram] TTS request failed\n` +
+        `  status : ${response.status} ${response.statusText}\n` +
+        `  model  : ${voiceModel}\n` +
+        `  chars  : ${text.length}\n` +
+        `  body   : ${detail}`
+    );
+    if (response.status === 401 || response.status === 403) {
+      console.error(
+        "[Deepgram] Hint: 401/403 usually means an invalid or missing DEEPGRAM_API_KEY."
+      );
+    }
     throw new Error(`Deepgram TTS failed (${response.status}): ${detail}`);
   }
+
+  console.log(`[Deepgram] OK — ${voiceModel}, ${text.length} chars synthesized.`);
   return Buffer.from(await response.arrayBuffer());
 }
 
@@ -164,10 +186,16 @@ app.post("/api/chat", async (req, res) => {
     } catch (ttsErr) {
       // Text still succeeded; surface the voice failure without losing the reply.
       audioError = ttsErr.message;
+      console.error("[/api/chat] Voice generation failed:", ttsErr.message);
     }
 
     res.json({ reply, audio, audioError });
   } catch (err) {
+    // LLM (OpenRouter) or other failure
+    console.error(
+      `[/api/chat] LLM request failed (model=${llmModel}, status=${err?.status ?? "n/a"}):`,
+      err?.message ?? err
+    );
     const status = err?.status ?? 500;
     res.status(status).json({ error: err?.message ?? "Unknown error" });
   }
