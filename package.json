@@ -1,0 +1,16 @@
+{
+  "name": "deepgram-tts",
+  "version": "1.0.0",
+  "description": "Simple voice AI agent: OpenRouter LLM + Deepgram TTS",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "server": "node server.js"
+  },
+  "dependencies": {
+    "dotenv": "^17.2.3",
+    "express": "^5.1.0",
+    "openai": "^6.9.0"
+  }
+}

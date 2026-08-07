@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voice AI Agent</title>
+  <style>
+    :root {
+      --bg: #212121;
+      --bg-elev: #2f2f2f;
+      --bg-user: #2f2f2f;
+      --border: #3a3a3a;
+      --text: #ececec;
+      --text-dim: #9a9a9a;
+      --accent: #10a37f;
+      --accent-hover: #0e8e6d;
+      --danger: #e5534b;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    /* Header with model selectors */
+    header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+      flex-wrap: wrap;
+    }
+    header .title { font-weight: 600; font-size: 16px; margin-right: auto; }
+    .selector { display: flex; flex-direction: column; gap: 4px; }
+    .selector label { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: .5px; }
+    select {
+      background: var(--bg-elev);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 13px;
+      cursor: pointer;
+      outline: none;
+      min-width: 240px;
+      font-family: inherit;
+    }
+    select:focus { border-color: var(--accent); }
+
+    /* Searchable combobox (LLM picker) */
+    .combo { position: relative; min-width: 240px; }
+    .combo-btn {
+      width: 100%; text-align: left;
+      background: var(--bg-elev); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 6px 28px 6px 10px; font-size: 13px; cursor: pointer;
+      font-family: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .combo-btn::after {
+      content: "▾"; position: absolute; right: 10px; color: var(--text-dim);
+      pointer-events: none;
+    }
+    .combo-btn:hover, .combo.open .combo-btn { border-color: var(--accent); }
+    .combo-panel {
+      position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 20;
+      background: var(--bg-elev); border: 1px solid var(--border);
+      border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.4);
+      overflow: hidden;
+    }
+    .combo-search {
+      width: 100%; box-sizing: border-box; border: none; outline: none;
+      background: var(--bg); color: var(--text);
+      padding: 9px 12px; font-size: 13px; font-family: inherit;
+      border-bottom: 1px solid var(--border);
+    }
+    .combo-list { list-style: none; margin: 0; padding: 4px; max-height: 320px; overflow-y: auto; }
+    .combo-list li {
+      padding: 7px 10px; font-size: 13px; border-radius: 6px; cursor: pointer;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .combo-list li:hover, .combo-list li.active { background: var(--border); }
+    .combo-list li.selected { color: var(--accent); font-weight: 600; }
+    .combo-list li.none { color: var(--text-dim); cursor: default; }
+
+    /* Chat area */
+    main {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 0;
+    }
+    .chat {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 0 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .empty {
+      text-align: center;
+      color: var(--text-dim);
+      margin-top: 20vh;
+      font-size: 20px;
+    }
+    .msg { display: flex; gap: 14px; align-items: flex-start; }
+    .avatar {
+      width: 30px; height: 30px; border-radius: 50%;
+      flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 700;
+    }
+    .msg.user .avatar { background: #5436da; }
+    .msg.assistant .avatar { background: var(--accent); }
+    .bubble { padding-top: 3px; line-height: 1.6; white-space: pre-wrap; word-wrap: break-word; flex: 1; }
+    .msg.error .bubble { color: var(--danger); }
+    audio { margin-top: 12px; width: 100%; height: 38px; }
+    .audio-err { margin-top: 8px; font-size: 12px; color: var(--danger); }
+
+    .dots span {
+      display: inline-block; width: 7px; height: 7px; margin-right: 4px;
+      background: var(--text-dim); border-radius: 50%;
+      animation: blink 1.4s infinite both;
+    }
+    .dots span:nth-child(2) { animation-delay: .2s; }
+    .dots span:nth-child(3) { animation-delay: .4s; }
+    @keyframes blink { 0%, 80%, 100% { opacity: .2; } 40% { opacity: 1; } }
+
+    /* Composer */
+    footer {
+      padding: 12px 20px 20px;
+      border-top: 1px solid var(--border);
+    }
+    .composer {
+      max-width: 760px; margin: 0 auto;
+      display: flex; align-items: flex-end; gap: 10px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 8px 8px 8px 18px;
+    }
+    .composer:focus-within { border-color: var(--accent); }
+    textarea {
+      flex: 1; background: transparent; border: none; outline: none;
+      color: var(--text); font-size: 15px; resize: none;
+      max-height: 180px; line-height: 1.5; padding: 8px 0;
+      font-family: inherit;
+    }
+    button.send {
+      background: var(--accent); color: #fff; border: none;
+      width: 36px; height: 36px; border-radius: 50%;
+      cursor: pointer; font-size: 16px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      transition: background .15s;
+    }
+    button.send:hover:not(:disabled) { background: var(--accent-hover); }
+    button.send:disabled { opacity: .4; cursor: not-allowed; }
+    .hint { max-width: 760px; margin: 8px auto 0; text-align: center; font-size: 11px; color: var(--text-dim); }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="title">🎙️ Voice AI Agent</span>
+    <div class="selector">
+      <label>LLM model <span id="llm-count" style="text-transform:none;letter-spacing:0"></span></label>
+      <div class="combo" id="llm-combo">
+        <button type="button" class="combo-btn" id="llm-btn">Loading…</button>
+        <div class="combo-panel" id="llm-panel" hidden>
+          <input type="text" class="combo-search" id="llm-search" placeholder="Search models…" autocomplete="off" />
+          <ul class="combo-list" id="llm-list"></ul>
+        </div>
+      </div>
+    </div>
+    <div class="selector">
+      <label for="voice">Voice model</label>
+      <select id="voice"></select>
+    </div>
+  </header>
+
+  <main>
+    <div class="chat" id="chat">
+      <div class="empty" id="empty">Ask me anything — I'll reply in text and speak it aloud.</div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="composer">
+      <textarea id="input" rows="1" placeholder="Message the voice agent..."></textarea>
+      <button class="send" id="send" title="Send">➤</button>
+    </div>
+    <div class="hint">Press Enter to send · Shift+Enter for a new line</div>
+  </footer>
+
+  <script>
+    const chat = document.getElementById("chat");
+    const empty = document.getElementById("empty");
+    const input = document.getElementById("input");
+    const sendBtn = document.getElementById("send");
+    const llmCount = document.getElementById("llm-count");
+    const voiceSelect = document.getElementById("voice");
+
+    // --- Searchable combobox for the LLM model ---
+    const combo = document.getElementById("llm-combo");
+    const comboBtn = document.getElementById("llm-btn");
+    const comboPanel = document.getElementById("llm-panel");
+    const comboSearch = document.getElementById("llm-search");
+    const comboList = document.getElementById("llm-list");
+    let allModels = [];
+    let selectedModel = "";
+
+    function renderList(filter = "") {
+      const q = filter.toLowerCase();
+      const matches = allModels.filter((m) => m.toLowerCase().includes(q));
+      comboList.innerHTML = "";
+      if (matches.length === 0) {
+        const li = document.createElement("li");
+        li.className = "none";
+        li.textContent = "No models match";
+        comboList.appendChild(li);
+        return;
+      }
+      for (const m of matches) {
+        const li = document.createElement("li");
+        li.textContent = m;
+        if (m === selectedModel) li.className = "selected";
+        li.addEventListener("click", () => pick(m));
+        comboList.appendChild(li);
+      }
+    }
+
+    function pick(model) {
+      selectedModel = model;
+      comboBtn.textContent = model;
+      closeCombo();
+    }
+    function openCombo() {
+      combo.classList.add("open");
+      comboPanel.hidden = false;
+      comboSearch.value = "";
+      renderList();
+      comboSearch.focus();
+    }
+    function closeCombo() {
+      combo.classList.remove("open");
+      comboPanel.hidden = true;
+    }
+    comboBtn.addEventListener("click", () =>
+      comboPanel.hidden ? openCombo() : closeCombo()
+    );
+    comboSearch.addEventListener("input", () => renderList(comboSearch.value));
+    document.addEventListener("click", (e) => {
+      if (!combo.contains(e.target)) closeCombo();
+    });
+
+    // Load model lists
+    fetch("/api/models")
+      .then((r) => r.json())
+      .then(({ llmModels, voiceModels }) => {
+        allModels = llmModels;
+        selectedModel = llmModels.includes("openai/gpt-4o-mini")
+          ? "openai/gpt-4o-mini"
+          : llmModels[0] || "";
+        comboBtn.textContent = selectedModel || "Select model";
+        llmCount.textContent = `(${llmModels.length} available)`;
+        for (const v of voiceModels) voiceSelect.add(new Option(v, v));
+      })
+      .catch(() => {
+        allModels = ["openai/gpt-4o-mini"];
+        selectedModel = "openai/gpt-4o-mini";
+        comboBtn.textContent = selectedModel;
+        voiceSelect.add(new Option("aura-asteria-en", "aura-asteria-en"));
+      });
+
+    // Auto-grow the textarea
+    input.addEventListener("input", () => {
+      input.style.height = "auto";
+      input.style.height = Math.min(input.scrollHeight, 180) + "px";
+    });
+
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        send();
+      }
+    });
+    sendBtn.addEventListener("click", send);
+
+    function addMessage(role, contentEl) {
+      empty.style.display = "none";
+      const msg = document.createElement("div");
+      msg.className = "msg " + role;
+      const avatar = document.createElement("div");
+      avatar.className = "avatar";
+      avatar.textContent = role === "user" ? "You" : role === "error" ? "!" : "AI";
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      if (typeof contentEl === "string") bubble.textContent = contentEl;
+      else bubble.appendChild(contentEl);
+      msg.appendChild(avatar);
+      msg.appendChild(bubble);
+      chat.appendChild(msg);
+      chat.parentElement.scrollTop = chat.parentElement.scrollHeight;
+      return bubble;
+    }
+
+    async function send() {
+      const prompt = input.value.trim();
+      if (!prompt) return;
+
+      addMessage("user", prompt);
+      input.value = "";
+      input.style.height = "auto";
+      sendBtn.disabled = true;
+
+      // Typing indicator
+      const dots = document.createElement("div");
+      dots.className = "dots";
+      dots.innerHTML = "<span></span><span></span><span></span>";
+      const thinkingBubble = addMessage("assistant", dots);
+
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            prompt,
+            llmModel: selectedModel,
+            voiceModel: voiceSelect.value,
+          }),
+        });
+        const data = await res.json();
+
+        if (!res.ok) throw new Error(data.error || "Request failed");
+
+        thinkingBubble.textContent = data.reply;
+
+        if (data.audio) {
+          const audio = document.createElement("audio");
+          audio.controls = true;
+          audio.src = "data:audio/mp3;base64," + data.audio;
+          thinkingBubble.appendChild(audio);
+        } else if (data.audioError) {
+          const err = document.createElement("div");
+          err.className = "audio-err";
+          err.textContent = "🔇 Voice generation failed: " + data.audioError;
+          thinkingBubble.appendChild(err);
+        }
+      } catch (err) {
+        thinkingBubble.parentElement.classList.remove("assistant");
+        thinkingBubble.parentElement.classList.add("error");
+        thinkingBubble.textContent = "Error: " + err.message;
+      } finally {
+        sendBtn.disabled = false;
+        input.focus();
+      }
+    }
+  </script>
+</body>
+</html>

@@ -1,63 +1,57 @@
 # Setup & Run
 
-A simple voice AI agent: takes a text prompt → OpenAI generates a reply → Deepgram converts it to speech → saves `voice.mp3`.
+A simple voice AI agent: takes a text prompt → OpenRouter generates a reply → Deepgram converts it to speech → saves `voice.mp3`.
 
 ## Requirements
 
-- Python 3.10+ (tested on 3.13)
-- An OpenAI API key with available credits
+- Node.js 18+ (tested on 25)
+- An OpenRouter API key
 - A Deepgram API key
 
-## 1. Create a virtual environment
-
-**Windows (PowerShell):**
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-```
-
-**macOS / Linux:**
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-```
-
-> If PowerShell blocks activation, run once:
-> `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
-
-## 2. Install dependencies
+## 1. Install dependencies
 
 ```bash
-pip install --upgrade pip
-pip install openai requests
+npm install
 ```
 
-## 3. Set your API keys
+## 2. Set your API keys
 
-The program reads keys from environment variables.
+Create a `.env` file in the project root:
 
-**Windows (PowerShell):**
-```powershell
-$env:OPENAI_API_KEY   = "your-openai-key"
-$env:DEEPGRAM_API_KEY = "your-deepgram-key"
+```
+OPENROUTER_API_KEY=your-openrouter-key
+DEEPGRAM_API_KEY=your-deepgram-key
 ```
 
-**macOS / Linux:**
-```bash
-export OPENAI_API_KEY="your-openai-key"
-export DEEPGRAM_API_KEY="your-deepgram-key"
-```
-
-- OpenAI keys: https://platform.openai.com/api-keys
+- OpenRouter keys: https://openrouter.ai/keys
 - Deepgram keys: https://console.deepgram.com/
 
-## 4. Run
+## 3. Run
+
+### Web UI (ChatGPT-like interface)
 
 ```bash
-python main.py
+npm run server
+```
+
+Then open **http://localhost:3000**. Pick an LLM model (searchable dropdown of all
+OpenRouter models) and a Deepgram voice, type a prompt, and you'll get the text reply
+plus an inline audio player.
+
+### CLI
+
+```bash
+npm start
+```
+
+or
+
+```bash
+node index.js
 ```
 
 You'll be prompted:
+
 ```
 You: Tell me a fun fact about the ocean.
 ```
@@ -66,13 +60,13 @@ The program prints the AI reply and writes the spoken audio to **`voice.mp3`** i
 
 To run non-interactively (pipe the prompt in):
 
-```powershell
-"Tell me a fun fact about the ocean." | python main.py
+```bash
+echo "Tell me a fun fact about the ocean." | node index.js
 ```
 
 ## Notes
 
-- Deactivate the venv anytime with `deactivate`.
-- If OpenAI returns `429 insufficient_quota`, add credits at
-  https://platform.openai.com/settings/organization/billing/.
+- The LLM model is set via `LLM_MODEL` in `index.js` (default `openai/gpt-4o-mini`).
+  Any OpenRouter model works, e.g. `openai/gpt-4o` or a `:free` variant.
+- The TTS voice is set via `DEEPGRAM_TTS_MODEL` (default `aura-asteria-en`).
 - `voice.mp3` is overwritten on each run.
