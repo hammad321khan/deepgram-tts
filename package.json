@@ -8,6 +8,9 @@
     "start": "node index.js",
     "server": "node server.js"
   },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
     "dotenv": "^17.2.3",
     "express": "^5.1.0",

@@ -201,6 +201,12 @@ app.post("/api/chat", async (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
-  console.log(`Voice AI Agent running at http://localhost:${PORT}`);
-});
+// On Vercel the app is imported by api/index.js and invoked per-request,
+// so we only start a long-lived listener when running locally.
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`Voice AI Agent running at http://localhost:${PORT}`);
+  });
+}
+
+export default app;
